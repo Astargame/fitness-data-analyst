@@ -97,4 +97,6 @@ Tests, written before the safety code:
 - A deployed app that always shows its SQL and warns when an answer relies on tables with few users (weight: 8 IDs, heart rate: 14, sleep: 24).
 
 ## Changes after this was written
-(none yet)
+- **25 Nov 2026, before any model has been run: extra columns allowed.** A model's answer may include extra columns (for example a user ID *and* their total when only the ID was asked for). It is correct if every gold column appears in the model's result with the same values in the same rows. Reason: while writing the questions I found that "which user…?" can reasonably be answered with or without the total, and marking that wrong would measure formatting, not understanding.
+- **25 Nov 2026, before any model has been run: numbers written as text count as numbers** ('17' = 17), so formatting choices aren't scored as errors.
+- **25 Nov 2026: who wrote the questions.** Section 5 said I would write the questions. In practice, 44 were drafted with AI help (Claude) and then reviewed and checked by me against the database, with 10 answers cross-checked against separate pandas calculations; 6 were written entirely by me. Because the system being tested also uses Claude, the drafted questions could lean towards wording Claude finds easy, so accuracy on my own questions is reported separately (only 6 questions, so a rough check, not a firm result).
