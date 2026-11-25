@@ -12,3 +12,4 @@ __pycache__/
 # Secrets - the API key lives here, NEVER commit it
 .env
 .streamlit/secrets.toml
+.pytest_cache/
