@@ -26,7 +26,7 @@ QUESTIONS = [
          question="What is the highest number of steps anyone recorded in a single day?",
          sql="SELECT MAX(total_steps) FROM daily_activity"),
     dict(id="agg_04", category="aggregate", difficulty="easy", ordered=False, source="drafted",
-         question="What is the average number of minutes asleep per sleep record?",
+         question="On average, how many minutes does someone sleep per day, across all days with sleep data?",
          sql="SELECT AVG(total_minutes_asleep) FROM sleep_day"),
     dict(id="agg_05", category="aggregate", difficulty="easy", ordered=False, source="drafted",
          question="What is the average weight in kilograms across all weight entries?",
@@ -60,6 +60,7 @@ QUESTIONS = [
          question="What is each user's average daily steps, across all their days?",
          sql="SELECT user_id, AVG(total_steps) FROM daily_activity GROUP BY user_id"),
     dict(id="grp_02", category="group_by", difficulty="easy", ordered=False, source="drafted",
+         flag="ambiguous: 'sleep records' can mean rows or the total_sleep_records column (found from dev results)",
          question="How many sleep records does each user have?",
          sql="SELECT user_id, COUNT(*) FROM sleep_day GROUP BY user_id"),
     dict(id="grp_03", category="group_by", difficulty="medium", ordered=False, source="drafted",
@@ -199,8 +200,9 @@ QUESTIONS = [
                 WHERE NOT (total_steps = 0 AND sedentary_minutes = 1440)
                 GROUP BY weekday ORDER BY AVG(total_steps) DESC LIMIT 1"""),
 
-    # ---------------- YOUR OWN QUESTIONS (source="mine") go below this line ----------------
+
         dict(id="agg_07", category="aggregate", difficulty="easy", ordered=False, source="mine",
+         flag="ambiguous: 'per sleep record' can mean per row or per individual sleep (found from dev results)",
          question="On average, how many minutes per sleep record are spent awake in bed "
                   "(time in bed minus time asleep)?",
          sql="SELECT AVG(total_time_in_bed - total_minutes_asleep) FROM sleep_day"),

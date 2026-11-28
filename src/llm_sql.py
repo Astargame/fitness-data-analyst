@@ -18,6 +18,9 @@ MODEL = "claude-haiku-5-5"
 # Checked on platform.claude.com/docs/en/about-claude/pricing, 25 Nov 2026.
 PRICE_PER_MTOK_USD = {"input": 0.10, "output": 0.50}
 USD_TO_GBP = 0.76   # approximate mid-market rate, Nov 2026
+# Room for the model's reasoning (which also counts as output tokens) plus the SQL itself.
+# 600 was too small: on harder questions the reply was cut off or empty (found from the dev baseline).
+MAX_OUTPUT_TOKENS = 4000
 
 SYSTEM_BASELINE = (
     "You write SQLite queries for a database of Fitbit data. "
@@ -33,6 +36,7 @@ class Generation:
     output_tokens: int
     cost_gbp: float
     seconds: float
+    stop_reason: str     # "end_turn" = finished normally, "max_tokens" = cut off by the limit
 
 
 def schema_text(db_path=DB_PATH):
@@ -87,7 +91,7 @@ def generate_sql(question, schema=None, system=SYSTEM_BASELINE, client=None):
     start = time.monotonic()
     response = client.messages.create(
         model=MODEL,
-        max_tokens=600,
+        max_tokens=MAX_OUTPUT_TOKENS,
         system=system,
         messages=[{"role": "user", "content": baseline_prompt(question, schema)}],
     )
@@ -100,4 +104,5 @@ def generate_sql(question, schema=None, system=SYSTEM_BASELINE, client=None):
         output_tokens=usage.output_tokens,
         cost_gbp=cost_gbp(usage.input_tokens, usage.output_tokens),
         seconds=round(time.monotonic() - start, 2),
+        stop_reason=response.stop_reason,
     )

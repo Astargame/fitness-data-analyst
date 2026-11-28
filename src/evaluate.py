@@ -60,7 +60,8 @@ def run_eval(run_name, questions, method="llm", retrieval_pool=None, schema=None
                 gen = llm_sql.generate_sql(q["question"], schema=schema)
                 record.update(sql=gen.sql, raw_text=gen.raw_text, input_tokens=gen.input_tokens,
                               output_tokens=gen.output_tokens, cost_gbp=gen.cost_gbp,
-                              gen_seconds=gen.seconds, model=llm_sql.MODEL)
+                              gen_seconds=gen.seconds, model=llm_sql.MODEL,
+                              stop_reason=gen.stop_reason)
             else:
                 pool = [p for p in retrieval_pool if p["id"] != q["id"]]     # never copy its own answer
                 record["sql"], record["copied_from"] = retrieval_sql(q, pool)
@@ -105,4 +106,5 @@ def summarise(records):
         "total_cost_£": round(sum(r["cost_gbp"] for r in records), 4),
         "cost_per_question_p": round(100 * sum(r["cost_gbp"] for r in records) / n, 4),
         "avg_seconds": round(sum(r["gen_seconds"] for r in records) / n, 2),
+        "hit_token_limit": sum(r.get("stop_reason") == "max_tokens" for r in records),
     }
