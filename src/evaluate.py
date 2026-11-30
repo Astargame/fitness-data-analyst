@@ -1,5 +1,3 @@
-
-
 """Run a method over a set of questions, score every answer, and save results as it goes.
 
 Safe to re-run: results are appended to eval/results/<run_name>.jsonl one question at a time,
@@ -42,8 +40,9 @@ def load_results(run_name):
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
-def run_eval(run_name, questions, method="llm", retrieval_pool=None, schema=None):
-    """method: "llm" (Claude, schema-only baseline) or "retrieval" (no LLM)."""
+def run_eval(run_name, questions, method="llm", retrieval_pool=None, schema=None, notes=None):
+    """method: "llm" (Claude) or "retrieval" (no LLM). notes=None is the schema-only baseline;
+    notes=llm_sql.SCHEMA_NOTES adds the column descriptions and definitions."""
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     path = RESULTS_DIR / f"{run_name}.jsonl"
     done = {r["id"] for r in load_results(run_name)}
@@ -57,10 +56,10 @@ def run_eval(run_name, questions, method="llm", retrieval_pool=None, schema=None
                   "input_tokens": 0, "output_tokens": 0, "cost_gbp": 0.0, "gen_seconds": 0.0}
         try:
             if method == "llm":
-                gen = llm_sql.generate_sql(q["question"], schema=schema)
+                gen = llm_sql.generate_sql(q["question"], schema=schema, notes=notes)
                 record.update(sql=gen.sql, raw_text=gen.raw_text, input_tokens=gen.input_tokens,
                               output_tokens=gen.output_tokens, cost_gbp=gen.cost_gbp,
-                              gen_seconds=gen.seconds, model=llm_sql.MODEL,
+                              gen_seconds=gen.seconds, model=llm_sql.MODEL, with_notes=bool(notes),
                               stop_reason=gen.stop_reason)
             else:
                 pool = [p for p in retrieval_pool if p["id"] != q["id"]]     # never copy its own answer
