@@ -40,9 +40,11 @@ def load_results(run_name):
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
-def run_eval(run_name, questions, method="llm", retrieval_pool=None, schema=None, notes=None):
+def run_eval(run_name, questions, method="llm", retrieval_pool=None, schema=None, notes=None,
+             system=llm_sql.SYSTEM_BASELINE):
     """method: "llm" (Claude) or "retrieval" (no LLM). notes=None is the schema-only baseline;
-    notes=llm_sql.SCHEMA_NOTES adds the column descriptions and definitions."""
+    notes=llm_sql.SCHEMA_NOTES adds the column descriptions and definitions.
+    system=llm_sql.SYSTEM_WITH_REFUSAL lets the model refuse (Stage 5)."""
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     path = RESULTS_DIR / f"{run_name}.jsonl"
     done = {r["id"] for r in load_results(run_name)}
@@ -56,11 +58,12 @@ def run_eval(run_name, questions, method="llm", retrieval_pool=None, schema=None
                   "input_tokens": 0, "output_tokens": 0, "cost_gbp": 0.0, "gen_seconds": 0.0}
         try:
             if method == "llm":
-                gen = llm_sql.generate_sql(q["question"], schema=schema, notes=notes)
+                gen = llm_sql.generate_sql(q["question"], schema=schema, notes=notes, system=system)
                 record.update(sql=gen.sql, raw_text=gen.raw_text, input_tokens=gen.input_tokens,
                               output_tokens=gen.output_tokens, cost_gbp=gen.cost_gbp,
                               gen_seconds=gen.seconds, model=llm_sql.MODEL, with_notes=bool(notes),
-                              stop_reason=gen.stop_reason)
+                              stop_reason=gen.stop_reason, refusal=gen.refusal,
+                              refusal_allowed=system != llm_sql.SYSTEM_BASELINE)
             else:
                 pool = [p for p in retrieval_pool if p["id"] != q["id"]]     # never copy its own answer
                 record["sql"], record["copied_from"] = retrieval_sql(q, pool)
@@ -69,6 +72,12 @@ def run_eval(run_name, questions, method="llm", retrieval_pool=None, schema=None
             continue
 
         gold = run_query(q["sql"]).rows
+        if record.get("refusal") is not None:            # the model chose not to write SQL
+            record.update(status="refused", correct=False, reason="model refused")
+            with path.open("a") as f:
+                f.write(json.dumps(record, default=str) + "\n")
+            print(f"  [{i}/{len(todo)}] {q['id']:8s} REFUSED {record['refusal'][:60]}")
+            continue
         try:
             pred = run_query(record["sql"])
             record.update(status="ok", pred_preview=[list(r) for r in pred.rows[:5]], n_rows=len(pred.rows))
@@ -100,6 +109,7 @@ def summarise(records):
         "valid_sql_%": round(100 * statuses.get("ok", 0) / n, 1),
         "blocked": statuses.get("blocked", 0),
         "sql_errors": statuses.get("failed", 0),
+        "refused": statuses.get("refused", 0),
         "avg_input_tokens": round(sum(r["input_tokens"] for r in records) / n),
         "avg_output_tokens": round(sum(r["output_tokens"] for r in records) / n),
         "total_cost_£": round(sum(r["cost_gbp"] for r in records), 4),
